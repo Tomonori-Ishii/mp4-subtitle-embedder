@@ -18,3 +18,41 @@ def require_translation_model(model_dir: Path) -> None:
             "翻訳モデルが見つかりません。先に次を実行してください: "
             "uv run --group convert python scripts/convert_nllb.py"
         )
+
+
+SOURCE_LANG = "eng_Latn"
+TARGET_LANG = "jpn_Jpan"
+EOS = "</s>"
+
+
+class Translator:
+    """English → Japanese with the converted NLLB-200 model, on the CPU."""
+
+    def __init__(self, model_dir: Path) -> None:
+        import ctranslate2
+        import sentencepiece
+
+        require_translation_model(model_dir)
+        self._model = ctranslate2.Translator(str(model_dir), device="cpu", compute_type="int8")
+        self._sp = sentencepiece.SentencePieceProcessor(
+            model_file=str(model_dir / SENTENCEPIECE_FILE)
+        )
+
+    def translate(self, texts: list[str]) -> list[str]:
+        if not texts:
+            return []
+        sources = [[SOURCE_LANG, *self._sp.encode(t, out_type=str), EOS] for t in texts]
+        results = self._model.translate_batch(
+            sources,
+            target_prefix=[[TARGET_LANG]] * len(texts),
+            beam_size=4,
+            max_decoding_length=256,
+        )
+        translated: list[str] = []
+        for result in results:
+            pieces = list(result.hypotheses[0])
+            if pieces and pieces[0] == TARGET_LANG:
+                pieces = pieces[1:]
+            pieces = [p for p in pieces if p != EOS]
+            translated.append(self._sp.decode(pieces).strip())
+        return translated
