@@ -18,6 +18,9 @@ from mp4_subtitle_embedder.output_path import (
     default_output_path,
 )
 from mp4_subtitle_embedder.pipeline import embed_subtitles
+from mp4_subtitle_embedder.translate import DEFAULT_MODEL_DIR, require_translation_model
+
+NLLB_MODEL_DIR = DEFAULT_MODEL_DIR
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -43,6 +46,11 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="文字起こしの言語コード（例: ja, en）。省略時は自動判定します",
     )
+    parser.add_argument(
+        "--translate-ja",
+        action="store_true",
+        help="英語の字幕を日本語に翻訳し、日本語の字幕トラックも追加します（翻訳モデルの変換が必要）",
+    )
     return parser
 
 
@@ -67,6 +75,8 @@ def main(argv: list[str] | None = None) -> int:
         check_output_path(args.input, output_path, force=args.force)
         require_tools()
         streams = require_audio(args.input)
+        if args.translate_ja:
+            require_translation_model(NLLB_MODEL_DIR)
     except (OutputPathError, MediaError) as exc:
         print(f"エラー: {exc}", file=sys.stderr)
         return 1

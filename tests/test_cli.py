@@ -58,3 +58,21 @@ def test_startup_prints_licence_notice_for_included_oss(capsys):
     main(["--help"])
 
     assert "CC-BY-NC 4.0" in capsys.readouterr().err
+
+
+def test_translate_ja_without_converted_model_returns_one_and_points_to_script(
+    tmp_path, monkeypatch, capsys
+):
+    from mp4_subtitle_embedder import cli
+
+    src = tmp_path / "a.mp4"
+    src.write_bytes(b"x")
+    out = tmp_path / "out.mp4"
+    monkeypatch.setattr(cli, "require_audio", lambda path: [])
+    monkeypatch.setattr(cli, "NLLB_MODEL_DIR", tmp_path / "missing-model")
+
+    code = main([str(src), "-o", str(out), "--translate-ja"])
+
+    assert code == 1
+    assert "convert_nllb.py" in capsys.readouterr().err
+    assert not out.exists()
