@@ -46,8 +46,15 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+LICENCE_NOTICE = (
+    "注意: 本ツールは、CC-BY-NC 4.0（表示・非営利）ライセンスの OSS"
+    "（翻訳モデル NLLB-200）を利用します。非商用での利用に限ります。"
+)
+
+
 def main(argv: list[str] | None = None) -> int:
     """Run the CLI and return the process exit code."""
+    print(LICENCE_NOTICE, file=sys.stderr)
     parser = build_parser()
     try:
         args = parser.parse_args(argv)

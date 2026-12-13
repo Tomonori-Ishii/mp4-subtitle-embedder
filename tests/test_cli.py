@@ -52,3 +52,9 @@ def test_ctrl_c_during_processing_returns_one_with_message_and_no_output(
     assert code == 1
     assert "中断" in capsys.readouterr().err
     assert not out.exists()
+
+
+def test_startup_prints_licence_notice_for_included_oss(capsys):
+    main(["--help"])
+
+    assert "CC-BY-NC 4.0" in capsys.readouterr().err
