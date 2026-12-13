@@ -46,3 +46,19 @@ def test_split_follows_the_weights():
 
 def test_split_returns_one_part_per_weight():
     assert len(split_by_weights("あい", [1.0, 1.0, 1.0])) == 3
+
+
+def test_japanese_cues_keep_the_original_times_and_all_text():
+    from mp4_subtitle_embedder.sentence_groups import to_japanese_segments
+
+    segments = [
+        _seg(0.0, 1.0, "Hello there."),
+        _seg(1.0, 3.0, "How are"),
+        _seg(3.0, 4.0, "you?"),
+    ]
+
+    cues = to_japanese_segments(segments, lambda lines: [f"「{line}」" for line in lines])
+
+    assert [(c.start, c.end) for c in cues] == [(0.0, 1.0), (1.0, 3.0), (3.0, 4.0)]
+    assert cues[0].text == "「Hello there.」"
+    assert "".join(c.text for c in cues[1:]) == "「How are you?」"
