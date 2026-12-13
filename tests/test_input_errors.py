@@ -60,3 +60,15 @@ def test_input_without_audio_returns_one_and_writes_nothing(tmp_path, capsys):
     assert code == 1
     assert "音声" in capsys.readouterr().err
     assert not out.exists()
+
+
+def test_unparseable_input_returns_one_with_message_and_writes_nothing(tmp_path, capsys):
+    src = tmp_path / "garbage.mp4"
+    src.write_text("this is not a video\n", encoding="utf-8")
+    out = tmp_path / "out.mp4"
+
+    code = main([str(src), "-o", str(out)])
+
+    assert code == 1
+    assert "解析できません" in capsys.readouterr().err
+    assert not out.exists()

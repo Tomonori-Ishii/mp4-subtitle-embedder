@@ -53,8 +53,10 @@ def probe_audio_streams(path: Path) -> list[AudioStream]:
         ],
         capture_output=True,
         text=True,
-        check=True,
+        check=False,
     )
+    if result.returncode != 0:
+        raise MediaError(f"入力ファイルを解析できません: {path}")
     streams = json.loads(result.stdout).get("streams", [])
     return [
         AudioStream(
