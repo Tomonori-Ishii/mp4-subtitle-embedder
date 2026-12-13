@@ -6,6 +6,12 @@ import argparse
 import sys
 from pathlib import Path
 
+from mp4_subtitle_embedder.media import (
+    MediaError,
+    require_audio,
+    require_input_file,
+    require_tools,
+)
 from mp4_subtitle_embedder.output_path import (
     OutputPathError,
     check_output_path,
@@ -44,8 +50,11 @@ def main(argv: list[str] | None = None) -> int:
 
     output_path: Path = args.output or default_output_path(args.input)
     try:
+        require_input_file(args.input)
         check_output_path(args.input, output_path, force=args.force)
-    except OutputPathError as exc:
+        require_tools()
+        require_audio(args.input)
+    except (OutputPathError, MediaError) as exc:
         print(f"エラー: {exc}", file=sys.stderr)
         return 1
 
