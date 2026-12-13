@@ -69,4 +69,7 @@ def main(argv: list[str] | None = None) -> int:
     except MediaError as exc:
         print(f"エラー: {exc}", file=sys.stderr)
         return 1
+    except KeyboardInterrupt:
+        print("中断しました。出力は作られていません。", file=sys.stderr)
+        return 1
     return 0

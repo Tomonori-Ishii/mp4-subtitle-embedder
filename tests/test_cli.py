@@ -30,3 +30,25 @@ def test_existing_output_without_force_returns_one_and_keeps_file(tmp_path, caps
     assert code == 1
     assert "--force" in capsys.readouterr().err
     assert out.read_bytes() == b"keep me"
+
+
+def test_ctrl_c_during_processing_returns_one_with_message_and_no_output(
+    tmp_path, monkeypatch, capsys
+):
+    from mp4_subtitle_embedder import cli
+
+    src = tmp_path / "a.mp4"
+    src.write_bytes(b"x")
+    out = tmp_path / "out.mp4"
+
+    def interrupted(*args, **kwargs):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(cli, "require_audio", lambda path: [])
+    monkeypatch.setattr(cli, "embed_subtitles", interrupted)
+
+    code = main([str(src), "-o", str(out)])
+
+    assert code == 1
+    assert "中断" in capsys.readouterr().err
+    assert not out.exists()
