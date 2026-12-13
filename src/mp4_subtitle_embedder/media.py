@@ -71,3 +71,11 @@ def require_audio(path: Path) -> list[AudioStream]:
     if not streams:
         raise MediaError(f"入力に音声ストリームがありません: {path}")
     return streams
+
+
+def select_audio_stream(streams: list[AudioStream]) -> AudioStream:
+    """The stream flagged as default, otherwise the first one. Streams must not be empty."""
+    for stream in streams:
+        if stream.is_default:
+            return stream
+    return streams[0]

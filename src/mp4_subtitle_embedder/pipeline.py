@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import os
+import sys
 import tempfile
 from pathlib import Path
 
 from mp4_subtitle_embedder.language import to_iso639_2
-from mp4_subtitle_embedder.media import probe_audio_streams
+from mp4_subtitle_embedder.media import probe_audio_streams, select_audio_stream
 from mp4_subtitle_embedder.mux import (
     add_subtitle_track,
     count_subtitle_streams,
@@ -22,7 +23,15 @@ def embed_subtitles(input_path: Path, output_path: Path, *, language: str | None
     """Write output_path with a subtitle track. On failure no output is left behind."""
     with tempfile.TemporaryDirectory() as work_dir:
         wav_path = Path(work_dir) / "audio.wav"
-        extract_audio(input_path, probe_audio_streams(input_path)[0].index, wav_path)
+        streams = probe_audio_streams(input_path)
+        chosen = select_audio_stream(streams)
+        if len(streams) > 1:
+            print(
+                f"情報: 音声ストリームが {len(streams)} 本あります。"
+                f"既定の音声（ストリーム #{chosen.index}）を文字起こしします。",
+                file=sys.stderr,
+            )
+        extract_audio(input_path, chosen.index, wav_path)
         transcription = transcribe(wav_path, language=language)
 
     srt_path = output_path.with_name(f".{output_path.name}.tmp.srt")
