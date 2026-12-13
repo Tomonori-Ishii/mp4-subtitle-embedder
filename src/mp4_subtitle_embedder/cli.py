@@ -17,6 +17,7 @@ from mp4_subtitle_embedder.output_path import (
     check_output_path,
     default_output_path,
 )
+from mp4_subtitle_embedder.pipeline import embed_subtitles
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -58,5 +59,9 @@ def main(argv: list[str] | None = None) -> int:
         print(f"エラー: {exc}", file=sys.stderr)
         return 1
 
-    # The embedding pipeline is added in later tickets.
+    try:
+        embed_subtitles(args.input, output_path)
+    except MediaError as exc:
+        print(f"エラー: {exc}", file=sys.stderr)
+        return 1
     return 0
