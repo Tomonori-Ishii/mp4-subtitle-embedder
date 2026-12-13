@@ -82,7 +82,14 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     try:
-        embed_subtitles(args.input, output_path, streams=streams, language=args.language)
+        embed_subtitles(
+            args.input,
+            output_path,
+            streams=streams,
+            language=args.language,
+            translate_ja=args.translate_ja,
+            model_dir=NLLB_MODEL_DIR,
+        )
     except MediaError as exc:
         print(f"エラー: {exc}", file=sys.stderr)
         return 1

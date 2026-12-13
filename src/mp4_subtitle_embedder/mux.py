@@ -58,41 +58,42 @@ def count_subtitle_streams(input_path: Path) -> int:
     return len([line for line in result.stdout.splitlines() if line.strip()])
 
 
-def add_subtitle_track(
+def add_subtitle_tracks(
     input_path: Path,
-    srt_path: Path,
+    tracks: list[tuple[Path, str]],
     output_path: Path,
     *,
-    subtitle_index: int,
-    language: str,
+    first_index: int,
 ) -> None:
-    """Copy every stream of the input and append the SRT as a mov_text track (default off)."""
-    run_tool(
-        [
-            "ffmpeg",
-            "-hide_banner",
-            "-loglevel",
-            "error",
-            "-y",
-            "-i",
-            str(input_path),
-            "-i",
-            str(srt_path),
-            "-map",
-            "0",
-            "-map",
-            "1:0",
-            "-c",
-            "copy",
-            f"-c:s:{subtitle_index}",
+    """Copy every stream of the input and append each (SRT, language) as a mov_text track.
+
+    first_index is the subtitle index of the first new track (the number of
+    subtitle tracks already in the input). New tracks are off by default.
+    """
+    args = [
+        "ffmpeg",
+        "-hide_banner",
+        "-loglevel",
+        "error",
+        "-y",
+        "-i",
+        str(input_path),
+    ]
+    for srt_path, _ in tracks:
+        args += ["-i", str(srt_path)]
+    args += ["-map", "0"]
+    for n in range(len(tracks)):
+        args += ["-map", f"{n + 1}:0"]
+    args += ["-c", "copy"]
+    for n, (_, language) in enumerate(tracks):
+        index = first_index + n
+        args += [
+            f"-c:s:{index}",
             "mov_text",
-            f"-metadata:s:s:{subtitle_index}",
+            f"-metadata:s:s:{index}",
             f"language={language}",
-            f"-disposition:s:{subtitle_index}",
+            f"-disposition:s:{index}",
             "0",
-            "-f",
-            "mp4",
-            str(output_path),
-        ],
-        "字幕の追加",
-    )
+        ]
+    args += ["-f", "mp4", str(output_path)]
+    run_tool(args, "字幕の追加")

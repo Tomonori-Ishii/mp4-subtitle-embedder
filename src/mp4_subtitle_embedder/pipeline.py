@@ -1,4 +1,4 @@
-"""End-to-end: transcribe the input's audio and write the mp4 with a subtitle track."""
+"""End-to-end: transcribe the input's audio and write the mp4 with subtitle tracks."""
 
 from __future__ import annotations
 
@@ -9,15 +9,15 @@ from pathlib import Path
 
 from mp4_subtitle_embedder.language import to_iso639_2
 from mp4_subtitle_embedder.media import AudioStream, select_audio_stream
-from mp4_subtitle_embedder.mux import (
-    add_subtitle_track,
-    count_subtitle_streams,
-    extract_audio,
-)
+from mp4_subtitle_embedder.mux import add_subtitle_tracks, count_subtitle_streams, extract_audio
 from mp4_subtitle_embedder.progress import format_progress
+from mp4_subtitle_embedder.sentence_groups import to_japanese_segments
 from mp4_subtitle_embedder.srt import format_srt
 from mp4_subtitle_embedder.track_flags import set_subtitle_track_disabled
 from mp4_subtitle_embedder.transcribe import transcribe
+from mp4_subtitle_embedder.translate import DEFAULT_MODEL_DIR, Translator
+
+JAPANESE_LANGUAGE = "jpn"
 
 
 def embed_subtitles(
@@ -26,10 +26,14 @@ def embed_subtitles(
     *,
     streams: list[AudioStream],
     language: str | None = None,
+    translate_ja: bool = False,
+    model_dir: Path = DEFAULT_MODEL_DIR,
 ) -> None:
-    """Write output_path with a subtitle track. On failure no output is left behind.
+    """Write output_path with the subtitle tracks. On failure no output is left behind.
 
     streams is the input's audio stream list, already probed by the caller.
+    The English track is always added. With translate_ja, a Japanese track is
+    added after it. All new tracks are off by default.
     """
     with tempfile.TemporaryDirectory() as work_dir:
         wav_path = Path(work_dir) / "audio.wav"
@@ -47,19 +51,28 @@ def embed_subtitles(
             on_segment=lambda segment: print(format_progress(segment), file=sys.stderr),
         )
 
-    srt_path = output_path.with_name(f".{output_path.name}.tmp.srt")
+    english_srt = output_path.with_name(f".{output_path.name}.tmp.srt")
+    japanese_srt = output_path.with_name(f".{output_path.name}.ja.tmp.srt")
     tmp_output = output_path.with_name(f".{output_path.name}.tmp.mp4")
     try:
-        srt_path.write_text(format_srt(transcription.segments), encoding="utf-8")
-        add_subtitle_track(
+        english_srt.write_text(format_srt(transcription.segments), encoding="utf-8")
+        tracks = [(english_srt, to_iso639_2(transcription.language))]
+
+        if translate_ja:
+            translator = Translator(model_dir)
+            japanese_cues = to_japanese_segments(transcription.segments, translator.translate)
+            japanese_srt.write_text(format_srt(japanese_cues), encoding="utf-8")
+            tracks.append((japanese_srt, JAPANESE_LANGUAGE))
+
+        add_subtitle_tracks(
             input_path,
-            srt_path,
+            tracks,
             tmp_output,
-            subtitle_index=count_subtitle_streams(input_path),
-            language=to_iso639_2(transcription.language),
+            first_index=count_subtitle_streams(input_path),
         )
-        set_subtitle_track_disabled(tmp_output)
+        set_subtitle_track_disabled(tmp_output, count=len(tracks))
         os.replace(tmp_output, output_path)
     finally:
-        srt_path.unlink(missing_ok=True)
+        english_srt.unlink(missing_ok=True)
+        japanese_srt.unlink(missing_ok=True)
         tmp_output.unlink(missing_ok=True)
