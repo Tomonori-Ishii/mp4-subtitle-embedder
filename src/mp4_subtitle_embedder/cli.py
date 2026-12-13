@@ -3,20 +3,51 @@
 from __future__ import annotations
 
 import argparse
+import sys
+from pathlib import Path
+
+from mp4_subtitle_embedder.output_path import (
+    OutputPathError,
+    check_output_path,
+    default_output_path,
+)
 
 
 def build_parser() -> argparse.ArgumentParser:
-    return argparse.ArgumentParser(
+    parser = argparse.ArgumentParser(
         prog="mp4-sub",
         description="mp4 の音声をローカルで文字起こしし、字幕トラックを追加した新しい mp4 を作ります。",
     )
+    parser.add_argument("input", type=Path, help="入力の mp4 ファイル")
+    parser.add_argument(
+        "-o",
+        "--output",
+        type=Path,
+        default=None,
+        help="出力先。省略時は入力と同じフォルダに <元の名前>.subtitled.mp4 を作ります",
+    )
+    parser.add_argument(
+        "--force",
+        action="store_true",
+        help="既存の出力ファイルを上書きします",
+    )
+    return parser
 
 
 def main(argv: list[str] | None = None) -> int:
     """Run the CLI and return the process exit code."""
     parser = build_parser()
     try:
-        parser.parse_args(argv)
+        args = parser.parse_args(argv)
     except SystemExit as exc:
         return int(exc.code) if isinstance(exc.code, int) else 1
+
+    output_path: Path = args.output or default_output_path(args.input)
+    try:
+        check_output_path(args.input, output_path, force=args.force)
+    except OutputPathError as exc:
+        print(f"エラー: {exc}", file=sys.stderr)
+        return 1
+
+    # The embedding pipeline is added in later tickets.
     return 0
