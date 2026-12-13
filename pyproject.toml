@@ -22,6 +22,12 @@ dev = [
     "mypy",
     "pytest",
 ]
+# Only needed once, to convert the translation model (scripts/convert_nllb.py).
+convert = [
+    "huggingface-hub",
+    "torch",
+    "transformers<5",
+]
 
 [[tool.mypy.overrides]]
 module = ["faster_whisper", "faster_whisper.*"]
