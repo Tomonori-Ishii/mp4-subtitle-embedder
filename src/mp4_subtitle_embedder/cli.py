@@ -38,6 +38,11 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="既存の出力ファイルを上書きします",
     )
+    parser.add_argument(
+        "--language",
+        default=None,
+        help="文字起こしの言語コード（例: ja, en）。省略時は自動判定します",
+    )
     return parser
 
 
@@ -60,7 +65,7 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     try:
-        embed_subtitles(args.input, output_path)
+        embed_subtitles(args.input, output_path, language=args.language)
     except MediaError as exc:
         print(f"エラー: {exc}", file=sys.stderr)
         return 1

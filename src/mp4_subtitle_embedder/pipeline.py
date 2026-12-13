@@ -6,6 +6,7 @@ import os
 import tempfile
 from pathlib import Path
 
+from mp4_subtitle_embedder.language import to_iso639_2
 from mp4_subtitle_embedder.media import probe_audio_streams
 from mp4_subtitle_embedder.mux import (
     add_subtitle_track,
@@ -16,16 +17,13 @@ from mp4_subtitle_embedder.srt import format_srt
 from mp4_subtitle_embedder.track_flags import set_subtitle_track_disabled
 from mp4_subtitle_embedder.transcribe import transcribe
 
-# Language tag is refined to ISO 639-2 in a later step.
-PLACEHOLDER_LANGUAGE = "und"
 
-
-def embed_subtitles(input_path: Path, output_path: Path) -> None:
+def embed_subtitles(input_path: Path, output_path: Path, *, language: str | None = None) -> None:
     """Write output_path with a subtitle track. On failure no output is left behind."""
     with tempfile.TemporaryDirectory() as work_dir:
         wav_path = Path(work_dir) / "audio.wav"
         extract_audio(input_path, probe_audio_streams(input_path)[0].index, wav_path)
-        transcription = transcribe(wav_path)
+        transcription = transcribe(wav_path, language=language)
 
     srt_path = output_path.with_name(f".{output_path.name}.tmp.srt")
     tmp_output = output_path.with_name(f".{output_path.name}.tmp.mp4")
@@ -36,7 +34,7 @@ def embed_subtitles(input_path: Path, output_path: Path) -> None:
             srt_path,
             tmp_output,
             subtitle_index=count_subtitle_streams(input_path),
-            language=PLACEHOLDER_LANGUAGE,
+            language=to_iso639_2(transcription.language),
         )
         set_subtitle_track_disabled(tmp_output)
         os.replace(tmp_output, output_path)
