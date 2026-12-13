@@ -14,6 +14,7 @@ from mp4_subtitle_embedder.mux import (
     count_subtitle_streams,
     extract_audio,
 )
+from mp4_subtitle_embedder.progress import format_progress
 from mp4_subtitle_embedder.srt import format_srt
 from mp4_subtitle_embedder.track_flags import set_subtitle_track_disabled
 from mp4_subtitle_embedder.transcribe import transcribe
@@ -32,7 +33,11 @@ def embed_subtitles(input_path: Path, output_path: Path, *, language: str | None
                 file=sys.stderr,
             )
         extract_audio(input_path, chosen.index, wav_path)
-        transcription = transcribe(wav_path, language=language)
+        transcription = transcribe(
+            wav_path,
+            language=language,
+            on_segment=lambda segment: print(format_progress(segment), file=sys.stderr),
+        )
 
     srt_path = output_path.with_name(f".{output_path.name}.tmp.srt")
     tmp_output = output_path.with_name(f".{output_path.name}.tmp.mp4")
