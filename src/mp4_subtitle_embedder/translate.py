@@ -23,6 +23,9 @@ def require_translation_model(model_dir: Path) -> None:
 SOURCE_LANG = "eng_Latn"
 TARGET_LANG = "jpn_Jpan"
 EOS = "</s>"
+# Lines per translate_batch call. Translating a whole 70-minute video in one call
+# used about 11 GB of memory and got the process killed by the OOM killer.
+TRANSLATE_BATCH_SIZE = 32
 
 
 class Translator:
@@ -39,6 +42,13 @@ class Translator:
         )
 
     def translate(self, texts: list[str]) -> list[str]:
+        """Translate in chunks, so memory stays bounded for long videos."""
+        translated: list[str] = []
+        for start in range(0, len(texts), TRANSLATE_BATCH_SIZE):
+            translated.extend(self._translate_chunk(texts[start : start + TRANSLATE_BATCH_SIZE]))
+        return translated
+
+    def _translate_chunk(self, texts: list[str]) -> list[str]:
         if not texts:
             return []
         sources = [[SOURCE_LANG, *self._sp.encode(t, out_type=str), EOS] for t in texts]

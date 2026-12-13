@@ -39,3 +39,23 @@ def test_empty_input_returns_empty_without_loading_the_model():
     translator._sp = None
 
     assert translator.translate([]) == []
+
+
+def test_long_input_is_translated_in_bounded_chunks_in_order():
+    from mp4_subtitle_embedder.translate import TRANSLATE_BATCH_SIZE
+
+    translator = Translator.__new__(Translator)
+    seen_sizes: list[int] = []
+
+    def fake_chunk(chunk: list[str]) -> list[str]:
+        seen_sizes.append(len(chunk))
+        return [text.upper() for text in chunk]
+
+    translator._translate_chunk = fake_chunk  # type: ignore[method-assign]
+    source = [f"line {i}" for i in range(TRANSLATE_BATCH_SIZE * 3 + 5)]
+
+    result = translator.translate(source)
+
+    assert result == [text.upper() for text in source]
+    assert max(seen_sizes) <= TRANSLATE_BATCH_SIZE
+    assert sum(seen_sizes) == len(source)
