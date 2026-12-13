@@ -12,6 +12,8 @@ import struct
 from collections.abc import Iterator
 from pathlib import Path
 
+from mp4_subtitle_embedder.media import MediaError
+
 CONTAINER_BOXES = {b"moov", b"trak", b"mdia"}
 SUBTITLE_HANDLER = b"sbtl"
 TKHD_ENABLED_BIT = 0x01
@@ -49,7 +51,7 @@ def set_subtitle_track_disabled(path: Path) -> None:
     with path.open("rb") as f:
         flags_offset = _find_subtitle_tkhd_flags_offset(f)
         if flags_offset is None:
-            return
+            raise MediaError("字幕トラックが見つからず、既定オフに設定できませんでした。")
         f.seek(flags_offset)
         flags_byte = f.read(1)[0]
 

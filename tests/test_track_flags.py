@@ -4,6 +4,7 @@ import subprocess
 
 import pytest
 
+from mp4_subtitle_embedder.media import MediaError
 from mp4_subtitle_embedder.track_flags import set_subtitle_track_disabled
 
 pytestmark = pytest.mark.skipif(
@@ -69,3 +70,27 @@ def test_subtitle_track_is_off_by_default_and_video_is_untouched(tmp_path):
     assert _default_flags(out, "s") == [0]
     assert _default_flags(out, "v") == [1]
     subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-i", str(out), "-f", "null", "-"], check=True)
+
+
+def test_raises_when_there_is_no_subtitle_track(tmp_path):
+    video_only = tmp_path / "video.mp4"
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-hide_banner",
+            "-loglevel",
+            "error",
+            "-y",
+            "-f",
+            "lavfi",
+            "-i",
+            "testsrc=d=1:s=64x64",
+            "-c:v",
+            "libx264",
+            str(video_only),
+        ],
+        check=True,
+    )
+
+    with pytest.raises(MediaError, match="字幕"):
+        set_subtitle_track_disabled(video_only)
