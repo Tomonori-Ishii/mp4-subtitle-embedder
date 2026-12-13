@@ -8,7 +8,7 @@ import tempfile
 from pathlib import Path
 
 from mp4_subtitle_embedder.language import to_iso639_2
-from mp4_subtitle_embedder.media import probe_audio_streams, select_audio_stream
+from mp4_subtitle_embedder.media import AudioStream, select_audio_stream
 from mp4_subtitle_embedder.mux import (
     add_subtitle_track,
     count_subtitle_streams,
@@ -20,11 +20,19 @@ from mp4_subtitle_embedder.track_flags import set_subtitle_track_disabled
 from mp4_subtitle_embedder.transcribe import transcribe
 
 
-def embed_subtitles(input_path: Path, output_path: Path, *, language: str | None = None) -> None:
-    """Write output_path with a subtitle track. On failure no output is left behind."""
+def embed_subtitles(
+    input_path: Path,
+    output_path: Path,
+    *,
+    streams: list[AudioStream],
+    language: str | None = None,
+) -> None:
+    """Write output_path with a subtitle track. On failure no output is left behind.
+
+    streams is the input's audio stream list, already probed by the caller.
+    """
     with tempfile.TemporaryDirectory() as work_dir:
         wav_path = Path(work_dir) / "audio.wav"
-        streams = probe_audio_streams(input_path)
         chosen = select_audio_stream(streams)
         if len(streams) > 1:
             print(

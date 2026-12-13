@@ -59,13 +59,13 @@ def main(argv: list[str] | None = None) -> int:
         require_input_file(args.input)
         check_output_path(args.input, output_path, force=args.force)
         require_tools()
-        require_audio(args.input)
+        streams = require_audio(args.input)
     except (OutputPathError, MediaError) as exc:
         print(f"エラー: {exc}", file=sys.stderr)
         return 1
 
     try:
-        embed_subtitles(args.input, output_path, language=args.language)
+        embed_subtitles(args.input, output_path, streams=streams, language=args.language)
     except MediaError as exc:
         print(f"エラー: {exc}", file=sys.stderr)
         return 1
