@@ -224,3 +224,6 @@ __marimo__/
 
 # Local media data (not tracked)
 data/
+
+# Local logs (not tracked)
+/Log/
