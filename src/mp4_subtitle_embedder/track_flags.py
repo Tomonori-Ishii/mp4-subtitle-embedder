@@ -46,21 +46,24 @@ def _handler_type(buf: bytes, start: int, end: int) -> bytes | None:
     return None
 
 
-def set_subtitle_track_disabled(path: Path) -> None:
-    """Clear the enabled bit of the last subtitle track in an mp4, in place."""
+def set_subtitle_track_disabled(path: Path, count: int = 1) -> None:
+    """Clear the enabled bit of the last `count` subtitle tracks in an mp4, in place."""
     with path.open("rb") as f:
-        flags_offset = _find_subtitle_tkhd_flags_offset(f)
-        if flags_offset is None:
+        offsets = _find_subtitle_tkhd_flags_offsets(f, count)
+        if not offsets:
             raise MediaError("字幕トラックが見つからず、既定オフに設定できませんでした。")
-        f.seek(flags_offset)
-        flags_byte = f.read(1)[0]
+        flag_bytes = []
+        for offset in offsets:
+            f.seek(offset)
+            flag_bytes.append(f.read(1)[0])
 
     with path.open("r+b") as f:
-        f.seek(flags_offset)
-        f.write(bytes([flags_byte & ~TKHD_ENABLED_BIT]))
+        for offset, flags_byte in zip(offsets, flag_bytes):
+            f.seek(offset)
+            f.write(bytes([flags_byte & ~TKHD_ENABLED_BIT]))
 
 
-def _find_subtitle_tkhd_flags_offset(f) -> int | None:
+def _find_subtitle_tkhd_flags_offsets(f, count: int) -> list[int]:
     file_size = f.seek(0, 2)
     f.seek(0)
     pos = 0
@@ -75,19 +78,19 @@ def _find_subtitle_tkhd_flags_offset(f) -> int | None:
         elif size == 0:
             size = file_size - pos
         if size < header:
-            return None
+            return []
         if kind == b"moov":
             f.seek(pos)
             moov = f.read(size)
-            return _offset_in_moov(moov, pos)
+            return _offsets_in_moov(moov, pos, count)
         pos += size
-    return None
+    return []
 
 
-def _offset_in_moov(moov: bytes, moov_file_pos: int) -> int | None:
-    """Return the file offset of the last subtitle track's tkhd flags byte."""
+def _offsets_in_moov(moov: bytes, moov_file_pos: int, count: int) -> list[int]:
+    """Return the file offsets of the tkhd flags bytes of the last `count` subtitle tracks."""
     header = 16 if struct.unpack_from(">I", moov, 0)[0] == 1 else 8
-    found: int | None = None
+    found: list[int] = []
     for kind, trak_start, trak_body, trak_end in _iter_boxes(moov, header, len(moov)):
         if kind != b"trak":
             continue
@@ -96,5 +99,5 @@ def _offset_in_moov(moov: bytes, moov_file_pos: int) -> int | None:
         for kind2, _, tkhd_body, _ in _iter_boxes(moov, trak_body, trak_end):
             if kind2 == b"tkhd":
                 # full box: version (1 byte), then 3 flag bytes; enabled is in the last one.
-                found = moov_file_pos + tkhd_body + 3
-    return found
+                found.append(moov_file_pos + tkhd_body + 3)
+    return found[-count:]
